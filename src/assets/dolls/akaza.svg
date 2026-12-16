@@ -1,0 +1,86 @@
+<svg viewBox="0 0 520 408" xmlns="http://www.w3.org/2000/svg" aria-label="和风打字玩偶" style="--hair: #882846; --coat: #a43464; --gold: #76cff3; --skin: #e5dfed; --iris: #a43464; --fabric: #e5dfed;" width="1040" height="816">
+<defs>
+<pattern id="checks" width="46" height="46" patternUnits="userSpaceOnUse" patternTransform="rotate(12)">
+<rect width="46" height="46" fill="#262326"/><path fill="#55b58a" d="M0 0h23v23H0ZM23 23h23v23H23Z"/>
+</pattern>
+<pattern id="hemp" width="40" height="34" patternUnits="userSpaceOnUse">
+<rect width="40" height="34" fill="#ffb5ba"/><path d="M0 0L20 17 40 0M0 34L20 17 40 34M0 17H40M20 0V34M0 0L20 6 40 0M0 34L20 28 40 34" stroke="#d27078" fill="none" stroke-width=".8"/>
+</pattern>
+<linearGradient id="locks" x2="0" y2="1"><stop stop-color="#392629"/><stop offset=".68" stop-color="#4d302d"/><stop offset="1" stop-color="#ff8646"/></linearGradient>
+<linearGradient id="bamboo" x2="0" y2="1"><stop stop-color="#ebdf86"/><stop offset=".4" stop-color="#ada83e"/><stop offset="1" stop-color="#696224"/></linearGradient>
+<g id="earring" stroke="#482631" stroke-width="2">
+<circle r="4" fill="#ffd998"/><path fill="#fff4e9" d="M-9 6H9L11 44H-11Z"/>
+<path d="M0 16L-10 32M0 16L10 32M0 16V40" stroke-width="1"/>
+<circle cy="15" r="6" fill="#cb3939"/><path d="M-10 39Q0 31 10 39V44H-10Z" fill="#746477"/>
+</g>
+<g id="waveLock" fill="url(#locks)">
+<path d="M155 87Q134 201 83 211T86 304Q49 251 103 243Q70 265 119 306Q106 278 149 261L189 227Z"/>
+<path d="M144 150C141 226 80 214 102 268Q108 227 143 232Q131 270 169 288L203 238Z"/>
+</g>
+</defs>
+<defs>
+<radialGradient id="blush"><stop stop-color="#f57c78"/><stop offset="1" stop-color="#ff9983" stop-opacity="0"/></radialGradient>
+<g id="eye" stroke="none">
+<ellipse rx="19" ry="24" fill="#fff"/>
+<ellipse rx="16" ry="23" fill="#392033"/>
+<path d="M-14 3Q0 12 14 3Q12 22 0 21Q-12 22-14 3" fill="var(--iris,var(--coat))"/>
+<path d="M-8 14Q0 20 8 14" stroke="var(--gold)" stroke-width="3" fill="none"/>
+<circle cx="-6" cy="-10" r="6" fill="white"/><circle cx="8" cy="7" r="3" fill="white"/>
+<path d="M-24-20Q-17-16-13-20Q4-31 17-12" fill="none" stroke="#361d30" stroke-width="6"/>
+</g>
+<g id="sleeve">
+<path d="M-39-25Q-25-62 18-45L42-11L30 10H-36Z" fill="var(--fabric,var(--coat))"/>
+
+<path d="M-28 4C-27-28 29-29 30 6Q30 19 17 16Q9 22 1 17Q-11 23-16 17Q-30 18-28 4" fill="var(--skin,#ffdbc0)"/>
+<g id="tattoo"><path d="M-34-29Q-15-43 21-34" stroke="#25365d" stroke-width="9" fill="none"/><path fill="#25365d" d="M-27 4Q-15 0 29 3Q32 19 17 16Q9 22 1 17Q-11 23-16 17Q-30 18-27 4"/></g>
+<path d="M-16 17L-16 10M1 17V10M17 16V10" stroke-width="2"/>
+</g>
+</defs>
+<circle cx="260" cy="193" r="170" fill="var(--gold)" opacity=".24"/>
+<path d="M76 127l5 16 14 5-14 5-5 16-5-16-14-5 14-5ZM443 189l5 15 15 4-15 5-5 16-5-16-14-5 14-4Z" fill="var(--gold)"/>
+<ellipse cx="260" cy="380" rx="221" ry="13" fill="#e8cbb5"/>
+<g stroke="#392036" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M150 317Q154 221 260 225Q366 221 370 317Z" fill="var(--coat)"/>
+<path d="M204 247L261 306L319 245" fill="#432942" stroke="#fff2cd" stroke-width="12"/>
+
+
+<g id="vest"><path fill="#e4e0ed" d="M221 243H299L308 285H212Z"/><path stroke="#213458" stroke-width="7" d="M260 251V283M219 269L241 273M301 269L279 273M214 280L242 284M306 280L278 284"/></g>
+<g id="head">
+<g id="hairBack" fill="var(--hair)"/>
+<path d="M132 153Q129 35 260 35T388 153Q410 239 311 258Q260 270 209 258Q110 239 132 153" fill="var(--hair)"/>
+<path d="M146 164Q120 150 123 182Q125 204 149 202C157 282 363 282 371 202Q395 204 397 182Q400 150 374 164L352 96Q260 20 168 96Z" fill="var(--skin,#ffe0c4)"/>
+<g id="akaza">
+<g id="halfMark">
+<path d="M228 66Q250 127 239 181M194 69Q231 109 222 181M158 89Q203 117 204 182M216 182Q210 219 189 239M202 182Q194 207 167 222M191 176Q185 196 151 197" fill="none" stroke="#25365d" stroke-width="10"/>
+<path d="M185 146Q203 141 234 159Q208 149 185 146" fill="#d9557e" stroke-width="2"/>
+<path d="M173 166Q216 148 237 190Q196 209 173 166" fill="#6dcfd9" stroke="#772443" stroke-width="5"/>
+<circle cx="206" cy="179" r="16" fill="#ffb521" stroke-width="2"/>
+<path d="M192 180Q206 190 220 178Q208 207 192 180" fill="#ffea76" stroke="none"/>
+<ellipse cx="206" cy="179" rx="3" ry="13" fill="#28243e" stroke="none"/>
+<circle cx="199" cy="172" r="4" fill="white" stroke="none"/>
+</g>
+<use href="#halfMark" transform="translate(520 0) scale(-1 1)"/>
+<path d="M260 58V188" stroke="#25365d" stroke-width="13"/>
+<path d="M229 216Q259 226 292 210Q264 250 229 216" fill="white" stroke-width="3"/>
+<path d="M124 175L103 141L116 140L97 108L119 110L105 72L138 76L126 47L163 50L170 26L205 33L216 12L242 28L267 7L281 28L315 16L320 33L358 31L355 54L389 48L383 81L411 80L398 110L421 107L402 142L411 144L390 176L364 148Q352 91 287 78L260 86L239 75Q161 92 151 155Z" fill="#882949"/>
+<g id="pinkTuft" stroke="#6e2448" stroke-width="2.6" fill="#d35684">
+<path d="M260 84Q245 39 197 25L216 53Q174 33 144 44L175 62Q139 60 111 92L147 85Q120 98 110 136L150 115L136 145Q181 131 187 94Q225 72 260 84"/>
+<path d="M254 77Q205 50 157 104Q169 71 203 60L175 42Q222 41 254 77"/>
+<path d="M260 84Q221 35 185 23L222 29L215 10Q259 23 260 84" fill="#ed789d"/>
+<path d="M251 77Q223 45 188 49Q222 53 251 77" stroke="none" fill="#ffb1bd"/>
+</g>
+<use href="#pinkTuft" transform="translate(520 0) scale(-1 1)"/>
+</g>
+
+
+
+<path d="M168 91Q190 64 217 65M227 62L239 61" stroke="#fff" opacity=".23" stroke-width="9" fill="none"/>
+
+</g>
+<rect x="56" y="291" width="408" height="91" rx="17" fill="#925859"/>
+<rect x="56" y="284" width="408" height="90" rx="17" fill="#f2bc91"/>
+<g id="keys" stroke-width="1.7" font-family="sans-serif"><g id="KeyQ" data-x="89" data-y="303" class="key" transform="translate(89 303)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">Q</text></g><g id="KeyW" data-x="127" data-y="303" class="key" transform="translate(127 303)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">W</text></g><g id="KeyE" data-x="165" data-y="303" class="key" transform="translate(165 303)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">E</text></g><g id="KeyR" data-x="203" data-y="303" class="key" transform="translate(203 303)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">R</text></g><g id="KeyT" data-x="241" data-y="303" class="key" transform="translate(241 303)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">T</text></g><g id="KeyY" data-x="279" data-y="303" class="key" transform="translate(279 303)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">Y</text></g><g id="KeyU" data-x="317" data-y="303" class="key" transform="translate(317 303)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">U</text></g><g id="KeyI" data-x="355" data-y="303" class="key" transform="translate(355 303)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">I</text></g><g id="KeyO" data-x="393" data-y="303" class="key" transform="translate(393 303)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">O</text></g><g id="KeyP" data-x="431" data-y="303" class="key" transform="translate(431 303)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">P</text></g><g id="KeyA" data-x="108" data-y="329" class="key" transform="translate(108 329)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">A</text></g><g id="KeyS" data-x="146" data-y="329" class="key" transform="translate(146 329)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">S</text></g><g id="KeyD" data-x="184" data-y="329" class="key" transform="translate(184 329)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">D</text></g><g id="KeyF" data-x="222" data-y="329" class="key" transform="translate(222 329)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">F</text></g><g id="KeyG" data-x="260" data-y="329" class="key" transform="translate(260 329)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">G</text></g><g id="KeyH" data-x="298" data-y="329" class="key" transform="translate(298 329)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">H</text></g><g id="KeyJ" data-x="336" data-y="329" class="key" transform="translate(336 329)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">J</text></g><g id="KeyK" data-x="374" data-y="329" class="key" transform="translate(374 329)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">K</text></g><g id="KeyL" data-x="412" data-y="329" class="key" transform="translate(412 329)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">L</text></g><g id="KeyZ" data-x="89" data-y="355" class="key" transform="translate(89 355)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">Z</text></g><g id="KeyX" data-x="127" data-y="355" class="key" transform="translate(127 355)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">X</text></g><g id="KeyC" data-x="165" data-y="355" class="key" transform="translate(165 355)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">C</text></g><g id="KeyV" data-x="203" data-y="355" class="key" transform="translate(203 355)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">V</text></g><g id="KeyB" data-x="241" data-y="355" class="key" transform="translate(241 355)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">B</text></g><g id="KeyN" data-x="279" data-y="355" class="key" transform="translate(279 355)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">N</text></g><g id="KeyM" data-x="317" data-y="355" class="key" transform="translate(317 355)"><rect x="-17" y="-11" width="34" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">M</text></g><g id="Space" data-x="393" data-y="355" class="key" transform="translate(393 355)"><rect x="-55" y="-11" width="110" height="22" rx="5" fill="#fff4d9"/><text y="5" text-anchor="middle" font-size="13" font-weight="bold" stroke="none" fill="#593748">—</text></g></g>
+<g transform="translate(158 265)"><g class="hand"><use href="#sleeve"/></g></g>
+<g transform="translate(362 265)"><g class="hand"><use href="#sleeve" transform="scale(-1 1)"/></g></g>
+</g>
+</svg>

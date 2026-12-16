@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>花潮日和 · KuroCat</title>
+<style>
+[hidden]{display:none!important}
+.key-bubble{position:fixed;top:0;left:0;pointer-events:none;border:2px solid #302c35;border-radius:9px;background:#fffdf5;color:#282530;min-width:22px;padding:5px;font:bold 17px system-ui;box-shadow:0 3px #302c35}
+body{margin:0;color:#392a38;background:radial-gradient(ellipse at center,#fff9ed,#ebdacc);text-align:center;font:16px system-ui}
+canvas{display:block;width:100%;height:66dvh}
+h1{margin:4vh 0 0;letter-spacing:.17em;font: bold 30px serif}
+small{letter-spacing:.25em;color:#946553}
+button,a{display:inline-block;padding:10px 15px;border:0;border-radius:24px;color:inherit;background:#fff9ed;font:inherit;cursor:pointer;text-decoration:none;margin:3px}
+[aria-pressed=true],a{background:#392a38;color:white}
+</style>
+<small>KUROCAT / 3D</small>
+<h1>花潮日和</h1>
+<canvas></canvas>
+<nav><button>猗窝座</button><button>炭治郎</button><button>祢豆子</button><button>梅团</button><button>潮音</button><button>日丸</button></nav>
+<p><button id="mode">全身展示</button><span id="views" hidden><button>正面</button><button>左侧</button><button>背面</button><button>右侧</button><button>俯视</button><button>仰视</button></span><span id="hint">拖动旋转 · 点击键帽试打</span>　<button id="wave">挥手</button><a download>下载 GLB</a></p>
+<script type="module">
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {createDollKeyboard} from './src/dollKeyboard.js'
+const canvas=document.querySelector('canvas')
+const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
+const scene=new T.Scene()
+const camera=new T.PerspectiveCamera(34,1,.01,50)
+camera.position.set(0,2.6,5.55)
+const orbit=new OrbitControls(camera,canvas)
+orbit.target.set(0,1.25,0)
+orbit.enablePan=false
+orbit.minDistance=3
+orbit.maxDistance=10
+orbit.maxPolarAngle=Math.PI/2
+function resize(){
+  const {clientWidth:w,clientHeight:h}=canvas
+  renderer.setSize(w,h,false)
+  camera.aspect=w/h
+  camera.updateProjectionMatrix()
+}
+window.onresize=resize
+resize()
+scene.add(new T.HemisphereLight(0xfffaff,0xffdfcc,1.46))
+const sun=new T.DirectionalLight(0xfff5ea,2.35)
+sun.position.set(-3,5,4)
+sun.castShadow=true
+sun.shadow.mapSize.set(2048,2048)
+Object.assign(sun.shadow.camera,{left:-2,right:2,top:3,bottom:-1,near:.1,far:12})
+sun.shadow.camera.updateProjectionMatrix()
+sun.shadow.normalBias=.008
+sun.shadow.radius=6
+scene.add(sun)
+const rim=new T.DirectionalLight(0xffebdb,2)
+rim.position.set(2,3,-3)
+scene.add(rim)
+const base=new T.Mesh(new T.CylinderGeometry(1.06,1.1,.12,64),new T.MeshStandardMaterial({color:0xc6a994}))
+base.position.y=-.06
+base.receiveShadow=true
+scene.add(base)
+const deskRoot=new T.Group()
+scene.add(deskRoot)
+const type=createDollKeyboard(deskRoot,camera,canvas)
+const fullCamera=new T.OrthographicCamera(-2,2,2,-2,.01,50)
+const spin=new OrbitControls(fullCamera,canvas)
+spin.enablePan=false
+spin.enabled=false
+spin.minZoom=.55
+spin.maxZoom=2
+spin.maxPolarAngle=Math.PI
+let full=false
+function view(i){
+  const a=i*Math.PI/2
+  const h=active===models[0]?1.61:1.34
+  spin.target.set(0,h,0)
+  if(i<4)fullCamera.position.set(6*Math.sin(a),h,6*Math.cos(a))
+  else fullCamera.position.set(0,h+(i===4?6:-6),i===4?1.46:3.1)
+  fullCamera.zoom=1
+  spin.update()
+}
+const mode=document.querySelector('#mode')
+const views=document.querySelector('#views')
+const waveButton=document.querySelector('#wave')
+const poses=new Map()
+function setMode(value){
+  full=value
+  deskRoot.dispatchEvent({type:"reset"})
+  deskRoot.visible=orbit.enabled=!full
+  spin.enabled=full
+  base.visible=!full
+  views.hidden=!full
+  document.querySelector('#hint').hidden=waveButton.hidden=full
+  mode.textContent=full?'返回打字':'全身展示'
+  active.position.y=!full && active===models[0] ? -.312 : 0
+  base.position.y=active.position.y-.06
+  for(const [bone,pose] of poses.get(active)){
+    bone.position.copy(pose.position)
+    bone.quaternion.copy(pose.quaternion)
+    if(!full && bone.name.endsWith("LowerArm"))bone.rotation.set(0,0,0)
+  }
+  if(full)view(0)
+  else start=-Infinity
+}
+mode.onclick=()=>{setMode(!full);mode.blur()}
+views.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>view(i))
+const ids=['akaza','tanjiro','nezuko','plum','tide','sun']
+const buttons=document.querySelectorAll('nav button')
+const loader=new GLTFLoader()
+const models=await Promise.all(ids.map(async id=>(await loader.loadAsync('/src/assets/dolls/'+id+'.glb')).scene))
+for(const model of models) model.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true})
+for(const model of models){
+  const bones=new Map()
+  model.traverse(o=>{if(o.isBone)bones.set(o,{position:o.position.clone(),quaternion:o.quaternion.clone()})})
+  poses.set(model,bones)
+}
+let active,start=-Infinity
+function select(i){
+  start=-Infinity
+  if(active)scene.remove(active)
+  active=models[i]
+  scene.add(active)
+  setMode(full)
+  buttons.forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+  document.querySelector('a').href='/src/assets/dolls/'+ids[i]+'.glb'
+  location.hash=ids[i]
+}
+buttons.forEach((b,i)=>b.onclick=()=>{select(i);b.blur()})
+window.onhashchange=()=>select(Math.max(0,ids.indexOf(location.hash.slice(1))))
+window.onhashchange()
+document.querySelector('#wave').onclick=e=>{start=performance.now();e.target.blur()}
+renderer.setAnimationLoop(t=>{
+  if(full){
+    const size=Math.max(active===models[0]?1.76:1.58,1.22/camera.aspect)
+    Object.assign(fullCamera,{top:size,bottom:-size,left:-size*camera.aspect,right:size*camera.aspect})
+    fullCamera.updateProjectionMatrix()
+    spin.update()
+    renderer.render(scene,fullCamera)
+    return
+  }
+  const u=Math.min(1,(t-start)/1900)
+  active.getObjectByName('Head').rotation.z=.055*Math.sin(t*.002)
+  type(active,t,Math.sin(Math.PI*u)*(1.78+.25*Math.sin(u*22)))
+  orbit.update()
+  renderer.render(scene,camera)
+})
+</script>
+</html>
