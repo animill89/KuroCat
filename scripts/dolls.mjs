@@ -1,3 +1,6 @@
+import { MarchingCubes } from 'three/addons/objects/MarchingCubes.js'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { eyeMarks } from '../src/akazaMarks.js'
 import * as T from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -11,6 +14,142 @@ globalThis.FileReader = class {
     this.onloadend()
   }
 }
+// Sculpt the entire arm in wrist space, including the curled digits.
+function sculptArm(root,upper,lower,hand,side,pale,blue){
+  const n=86,half=.49
+  const field=new MarchingCubes(n,new T.MeshStandardMaterial({vertexColors:true,roughness:.78}),false,false,100000)
+  field.isolation=0
+  const elbow=hand.position.clone().negate()
+  lower.userData.blendReach=true
+  const shoulder=elbow.clone().sub(lower.position)
+  const upperAxis=lower.position.clone().normalize()
+  const bendAxis=upperAxis.clone().add(hand.position.clone().normalize()).normalize()
+  const axis=hand.position.clone().normalize()
+  const point=new T.Vector3(),delta=new T.Vector3()
+  function capsule(start,end,r0,r1){
+    const line=end.clone().sub(start),len2=line.lengthSq()
+    return ()=>{
+      delta.subVectors(point,start)
+      const t=T.MathUtils.clamp(delta.dot(line)/len2,0,1)
+      return T.MathUtils.lerp(r0,r1,t)-delta.addScaledVector(line,-t).length()
+    }
+  }
+  // Sweep a continuous radius profile through the elbow and into the palm.
+  // The forearm swells below the elbow, then narrows at the wrist crease.
+  const profile=[
+    [shoulder,.146],
+    [shoulder.clone().lerp(elbow,.36),.139],
+    [shoulder.clone().lerp(elbow,.72),.123],
+    [elbow,.108],
+    [elbow.clone().multiplyScalar(.68),.117],
+    [elbow.clone().multiplyScalar(.33),.097],
+    [new T.Vector3(0,.012,0),.079],
+    [new T.Vector3(0,.003,.067),.072]
+  ]
+  const path=new T.CatmullRomCurve3(profile.map(([p])=>p))
+  const radii=new T.SplineCurve(profile.map(([,r],i)=>new T.Vector2(i,r)))
+  const sections=path.getPoints(84).map((p,i)=>({p,r:radii.getPoint(i/84).y}))
+  function arm(){
+    let d=-1
+    for(const {p,r} of sections){
+      const dist2=point.distanceToSquared(p)
+      if(dist2<(r-d)**2 && r>d)d=r-Math.sqrt(dist2)
+    }
+    return d
+  }
+  // Index to pinky, measured outwards from the thumb on each hand.
+  const digits=[[-.094,.232,.066,.031],[-.027,.245,.07,.032],
+    [.041,.224,.059,.03],[.103,.19,.046,.026]].map(([x,z,drop,r])=>{
+    const joint=new T.Vector3(side*x,-.006,z-.047)
+    const base=capsule(new T.Vector3(side*x*.84,.003,.093),joint,r+.011,r+.003)
+    const pad=capsule(joint,new T.Vector3(side*x*1.05,-drop,z),r+.003,r)
+    return ()=>join(base(),pad(),.019)
+  })
+  const thumb=capsule(new T.Vector3(-side*.075,-.021,.048),
+    new T.Vector3(-side*.144,-.065,.141),.061,.033)
+  function join(a,b,k){
+    const h=Math.max(k-Math.abs(a-b),0)
+    return Math.max(a,b)+h*h/(4*k)
+  }
+  for(let k=0;k<n;k++)for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    point.set(i,j,k).multiplyScalar(2*half/n).addScalar(-half)
+    point.y+=.16
+    point.z-=.06
+    const {x,y,z}=point
+    const palm=.081*(1-Math.hypot(x/.135,y/.074,(z-.079)/.109))
+    let d=join(arm(),palm,.035)
+    d=join(d,thumb(),.026)
+    for(const finger of digits)d=join(d,finger(),.012)
+    field.field[i+n*(j+n*k)]=d
+  }
+  field.update()
+  const geo=new T.BufferGeometry()
+  for(const attr of ['position','normal']){
+    geo.setAttribute(attr,new T.BufferAttribute(field.geometry.attributes[attr].array.slice(0,field.count*3),3))
+  }
+  geo.scale(half,half,half).translate(0,.16,-.06)
+  geo.normalizeNormals()
+  // Split triangles at the paint boundary instead of quantizing it to voxel rows.
+  const positions=[],normals=[],colors=[],skin=new T.Color(pale),ink=new T.Color(blue)
+  function vertex(i){
+    const p=new T.Vector3().fromBufferAttribute(geo.attributes.position,i)
+    const normal=new T.Vector3().fromBufferAttribute(geo.attributes.normal,i)
+    const along=delta.subVectors(p,elbow).dot(axis)
+    const upperDistance=delta.subVectors(p,shoulder).dot(upperAxis)
+    const bands=Math.max(.023-Math.abs(upperDistance-.082),.023-Math.abs(upperDistance-.194))
+    const thumbTip=.041-Math.hypot(p.x+side*.144,p.y+.065,p.z-.141)
+    const tip=p.z-.42*p.y+2.7*(side*p.x+.02)**2-.246
+    return {p,normal,d:Math.max(bands,.021-Math.abs(along-.208),tip,thumbTip)}
+  }
+  function paint(poly,color){
+    for(let i=2;i<poly.length;i++){
+      for(const v of [poly[0],poly[i-1],poly[i]]){
+        positions.push(...v.p.toArray())
+        normals.push(...v.normal.toArray())
+        colors.push(...color.toArray())
+      }
+    }
+  }
+  for(let i=0;i<field.count;i+=3){
+    const tri=[vertex(i),vertex(i+1),vertex(i+2)]
+    const dark=[],light=[]
+    for(let j=0;j<3;j++){
+      const a=tri[j],b=tri[(j+1)%3]
+      const region=a.d>0?dark:light
+      region.push(a)
+      if((a.d>0)===(b.d>0))continue
+      const t=a.d/(a.d-b.d)
+      const edge={p:a.p.clone().lerp(b.p,t),normal:a.normal.clone().lerp(b.normal,t).normalize()}
+      dark.push(edge)
+      light.push(edge)
+    }
+    paint(dark,ink)
+    paint(light,skin)
+  }
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  // Bind in typing pose. Blend across the elbow so reaching a key stretches
+  // the same surface instead of pulling two rigid arm pieces apart.
+  const g=mergeVertices(geo,1e-5)
+  const indices=[],weights=[]
+  for(let i=0;i<g.attributes.position.count;i++){
+    point.fromBufferAttribute(g.attributes.position,i)
+    const bend=T.MathUtils.smoothstep(delta.subVectors(point,elbow).dot(bendAxis),-.18,.18)
+    const wrist=T.MathUtils.smoothstep(point.dot(axis),-.082,.04)
+    indices.push(0,1,2,0)
+    weights.push(1-bend,bend*(1-wrist),bend*wrist,0)
+  }
+  g.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4))
+  g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
+  root.updateMatrixWorld(true)
+  g.applyMatrix4(hand.matrixWorld)
+  const mesh=new T.SkinnedMesh(g,field.material)
+  root.add(mesh)
+  mesh.bind(new T.Skeleton([upper,lower,hand]))
+  field.geometry.dispose()
+}
+
 const sphere = new T.SphereGeometry(1,24,16)
 const materials = new Map()
 function place(parent,obj,x,y,z) {
@@ -179,11 +318,11 @@ function nezuko(head,hair){
 const ease=T.MathUtils.smoothstep
 const bell=(x,y,w,h)=>Math.exp(-((x/w)**2+(y/h)**2))
 function jaw(y){
-  return .836+.071*bell(0,y+.29,1,.233)
+  return .79+.056*ease(-y,.04,.37)-.054*ease(-y,.4,.72)
 }
 function surface(x,y){
   const depth=Math.sqrt(Math.max(0,1-(x/jaw(y))**2-((y+.07)/.67)**2))
-  return .04+.685*depth+.022*bell(Math.abs(x)-.44,y+.27,.19,.13)*ease(depth,0,.38)
+  return .04+.685*depth+(.025*bell(x,y+.31,.069,.053)+.012*bell(x,y+.213,.06,.151))*ease(depth,0,.38)
 }
 function sculptFace(head,pale){
   const geo=new T.SphereGeometry(1,176,128)
@@ -191,7 +330,7 @@ function sculptFace(head,pale){
   for(let i=0;i<pos.count;i++){
     const y=pos.getY(i)*.67-.07,x=pos.getX(i)*jaw(y),z=pos.getZ(i)
     pos.setXYZ(i,x,y,z>0?surface(x,y):.04+.685*z)
-    const blush=z>0?.78*bell(Math.abs(x)-.503,y+.317,.14,.082):0
+    const blush=z>0?.23*bell(Math.abs(x)-.503,y+.317,.14,.082):0
     colors.push(...new T.Color(pale).lerp(new T.Color(0xff8098),blush).toArray())
   }
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
@@ -203,11 +342,11 @@ function sculptFace(head,pale){
 }
 
 // Tessellate the lids and lip contours over the same non-planar surface.
-function patch(head,c,sample,steps=48,rows=8){
+function patch(parent,c,sample,steps=48,rows=8,profile=surface){
   const g=new T.BufferGeometry(),verts=[],idx=[]
   for(let j=0;j<=rows;j++)for(let i=0;i<=steps;i++){
     const [x,y,lift]=sample(T.MathUtils.clamp(i/steps,.0001,.9999),j/rows)
-    verts.push(x,y,surface(x,y)+lift)
+    verts.push(x,y,profile(x,y)+lift)
     if(i<steps&&j<rows){
       const k=j*(steps+1)+i
       idx.push(k,k+1,k+steps+1,k+1,k+steps+2,k+steps+1)
@@ -224,7 +363,9 @@ function patch(head,c,sample,steps=48,rows=8){
       normals.copyAt(i,normals,neighbor)
     }
   }
-  head.add(new T.Mesh(g,new T.MeshStandardMaterial({color:c,side:T.DoubleSide,roughness:1,emissive:c,emissiveIntensity:.28})))
+  const paint=new T.Mesh(g,new T.MeshStandardMaterial({color:c,side:T.DoubleSide,roughness:1,emissive:c,emissiveIntensity:.18}))
+  paint.userData.surfacePaint=true
+  parent.add(paint)
 }
 // Layer flat colour shapes directly on the curved face, like painted vinyl.
 function spot(head,color,x,y,w,h,depth){
@@ -234,26 +375,59 @@ function spot(head,color,x,y,w,h,depth){
   },48,6)
 }
 function sculptEye(head,s){
-  const x=s*.319,y=-.136
-  spot(head,0x392039,x,y,.157,.186,.012)
-  spot(head,0xfffaf7,x,y-.009,.147,.172,.017)
-  spot(head,0x422436,x,y+.006,.132,.174,.022)
-  spot(head,0xe89026,x,y-.012,.119,.146,.027)
-  spot(head,0xffce45,x,y-.057,.108,.096,.032)
-  spot(head,0x382036,x,y+.018,.079,.119,.037)
-  spot(head,0xffffff,x-.046,y+.076,.043,.044,.042)
-  spot(head,0xfffae1,x+.054,y-.073,.019,.019,.043)
-  patch(head,0x823055,(u,v)=>[
-    s*(.19+.25*u),.103+.038*Math.sin(Math.PI*u)+.017*u+.027*v*Math.sin(Math.PI*u),.012])
+  const x=s*.338,y=-.15
+  // Rounded vinyl eyes with a slight upward tilt at the outer corners.
+  function lid(u,v){
+    const span=Math.sin(Math.PI*u)**.54
+    return [s*(.123+.43*u),y+.073*(u-.5)+.339*span*(v-.5),.012]
+  }
+  patch(head,0xfff6ed,lid)
+  spot(head,0x461e32,x,y,.157,.164,.017)
+  spot(head,0xba561f,x,y,.144,.151,.021)
+  spot(head,0xffa522,x,y-.016,.139,.133,.025)
+  spot(head,0xffd558,x,y-.034,.13,.11,.029)
+  spot(head,0xfffdf3,x-.086,y+.084,.029,.033,.038)
+  spot(head,0xfff6d9,x+.084,y-.083,.014,.015,.038)
+  for(const top of [0,1]){
+    patch(head,top?0x832244:0x58203b,(u,v)=>{
+      const [px,py]=lid(u,top)
+      return [px,py+(v-.36)*(top?.036:.014)*Math.sin(u*Math.PI)**.54,.033]
+    })
+  }
+  const mark=eyeMarks[s<0?0:1]
+  // Bake the glyphs into the GLB as curved strips. No external fonts or mirrored UVs.
+  const vertices=[],indices=[]
+  for(const path of mark.paths){
+    for(let j=1;j<path.length;j++){
+      const [ax,ay]=path[j-1], [bx,by]=path[j]
+      const dx=bx-ax,dy=by-ay, half=mark.width/(2*Math.hypot(dx,dy))
+      for(let k=0;k<=6;k++){
+        const t=k/6+(k===0?-half:k===6?half:0)
+        const index=vertices.length/3
+        for(const d of [-half,half]){
+          const px=x+(ax+dx*t-dy*d-10)*.00608
+          const py=y+.008+(14-ay-dy*t-dx*d)*.0052
+          vertices.push(px,py,surface(px,py)+.043)
+        }
+        if(k)indices.push(index-2,index,index-1,index-1,index,index+1)
+      }
+    }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  const glyph=new T.Mesh(g,new T.MeshStandardMaterial({color:0x291427,side:T.DoubleSide}))
+  glyph.userData.surfacePaint=true
+  glyph.name=mark.label
+  head.add(glyph)
+  patch(head,0x962d55,(u,v)=>[
+    s*(.16+.407*u),.055+.072*u+.056*Math.sin(Math.PI*u)+.039*v*Math.sin(Math.PI*u),.012])
 }
 function sculptSmile(head){
-  patch(head,0x492337,(u,v)=>{
+  patch(head,0x39202c,(u,v)=>{
     const t=2*u-1
-    return [.105*t,-.331-(1-t*t)*(.102-.111*v),.009]
-  })
-  patch(head,0xf17e89,(u,v)=>{
-    const t=2*u-1
-    return [.077*t,-.38-(1-t*t)*(.038-.059*v),.014]
+    return [.123*t,-.464+.035*t**2+.015*v,.009]
   })
 }
 function stripe(parent,color,points,width) {
@@ -269,10 +443,12 @@ function stripe(parent,color,points,width) {
 }
 
 function akaza(hips,chest,head,hair,coat,blue){
-  const pale=0xffe8df, pink=0xc64570
+  const pale=0xffeee3, pink=0xcd1339
+  head.scale.set(.875,.89,.856)
+  head.userData.restPitch=-.145
   oval(head,0xc73763,0,.136,-.173,.835,.73,.737)
   sculptFace(head,pale)
-  stripe(head,blue,[[0,.35],[0,.142],[0,-.193]],.028)
+  stripe(head,blue,[[0,.48],[0,.142],[0,-.256]],.036)
   function lathe(parent,color,points,ratio){
     const contour=new T.SplineCurve(points.map(([r,y])=>new T.Vector2(r,y)))
     const mesh=new T.Mesh(new T.LatheGeometry(contour.getPoints(42),64),material(color))
@@ -281,16 +457,20 @@ function akaza(hips,chest,head,hair,coat,blue){
     return mesh
   }
   lathe(chest,coat,[[.21,-.151],[.389,-.148],[.416,-.12],[.356,.112],[.31,.272],[.19,.316]],.744).position.z=-.05
-  oval(chest,coat,0,.267,-.119,.415,.119,.29)
-  oval(chest,pale,0,.057,.106,.291,.316,.286)
-  cord(chest,blue,[[0,.32,.311],[0,.06,.393],[0,-.154,.351]],.021)
+  oval(chest,coat,0,.208,-.115,.333,.094,.24)
+  lathe(chest,blue,[[.149,.27],[.147,.327],[.137,.385]],.91)
+  const torso=new T.Mesh(new T.SphereGeometry(1,80,56),material(pale))
+  torso.scale.set(.306,.314,.286)
+  place(chest,torso,0,.057,.106)
+  const chestDepth=(x,y)=>.106+.286*Math.sqrt(Math.max(0,1-(x/.306)**2-((y-.057)/.314)**2))
+  patch(chest,blue,(u,v)=>[.044*(v-.5),.32-.478*u,.002],48,4,chestDepth)
   lathe(chest,blue,[[.29,-.237],[.397,-.23],[.427,-.191],[.402,-.141],[.31,-.134]],.826)
 
   oval(chest,blue,0,-.18,.365,.058,.057,.047)
   for(const s of [-1,1]){
-    for(let i=0;i<3;i++){
-      const y=.143-i*.103
-      cord(chest,blue,[[s*.076,y,.38],[s*.16,y+.008,.344],[s*.247,y+.026,.279]],.019)
+    for(let i=0;i<4;i++){
+      const y=.174-i*.087
+      patch(chest,blue,(u,v)=>[s*(.066+.17*u),y+.026*u*u+.036*(v-.5),.002],32,4,chestDepth)
     }
     oval(chest,coat,s*.277,.076,.244,.08,.224,.089).rotation.z=-s*.15
     for(const offset of [0,.029]){
@@ -298,8 +478,7 @@ function akaza(hips,chest,head,hair,coat,blue){
         [s*(.269+offset),.26,.305],[s*(.236+offset),.113,.33],
         [s*(.209+offset),-.045,.321],[s*(.212+offset),-.128,.289]],.009)
     }
-    cord(chest,blue,[[s*.023,-.177,.37],[s*.15,-.133,.354],[s*.179,-.221,.358],[s*.048,-.196,.363]],.023)
-    cord(chest,blue,[[s*.016,-.191,.365],[s*.067,-.286,.355],[s*.118,-.377,.338]],.022)
+    lock(chest,blue,[[s*.015,-.18,.37],[s*.048,-.284,.369],[s*.077,-.415,.34],[s*.116,-.522,.318]],.054,.022)
     // Blend each rounded leg into half of the waist, meeting on the centre seam.
     const leg=new T.BufferGeometry(), verts=[],indices=[]
     const contour=new T.SplineCurve([[.008,-.603],[.177,-.577],[.255,-.483],[.279,-.34],[.251,-.166],[.217,.016],[.186,.191]].map(v=>new T.Vector2(...v)))
@@ -350,51 +529,24 @@ function akaza(hips,chest,head,hair,coat,blue){
     const upper=bone(chest,side+'UpperArm',s*.36,.14,0)
     const lower=bone(upper,side+'LowerArm',s*.2,-.24,.05)
     const hand=bone(lower,side+'Hand',s*.05,-.22,.22)
-    lower.rotation.x=.69
-    lower.rotation.z=s*.545
-    upper.rotation.z=s*.026
-    // Paint the rings directly onto the arm surface to keep the silhouette smooth.
-    function armSegment(parent,axis,sections,bands){
-      // Insert a pair of rings at each colour boundary, keeping the mesh indexed.
-      const curve=new T.SplineCurve(sections.map(([r,y])=>new T.Vector2(r,y)))
-      const rings=curve.getPoints(36)
-      for(const center of bands)for(const edge of [center-.024,center+.024]){
-        for(const y of [edge-.0004,edge+.0004]){
-          const i=rings.findIndex(p=>p.y>y)
-          const a=rings[i-1],b=rings[i]
-          rings.splice(i,0,new T.Vector2(T.MathUtils.lerp(a.x,b.x,(y-a.y)/(b.y-a.y)),y))
-        }
-      }
-      const g=new T.LatheGeometry(rings,40)
-      const colors=[],v=g.attributes.position
-      for(let k=0;k<v.count;k++){
-        const striped=bands.some(c=>Math.abs(v.getY(k)-c)<.024)
-        colors.push(...new T.Color(striped?blue:pale).toArray())
-      }
-      g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-      const mesh=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.78}))
-      mesh.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),axis.clone().normalize())
-      parent.add(mesh)
-    }
-    armSegment(upper,lower.position,[ [.004,-.451],[.108,-.414],[.144,-.329],[.148,-.22],[.151,-.09],[.135,.016],[.089,.079],[.003,.103] ],[-.208,-.076])
-    armSegment(lower,hand.position,[ [.015,-.414],[.112,-.363],[.139,-.276],[.145,-.107],[.143,0],[.105,.08],[.003,.124] ],[-.127])
-    oval(hand,pale,0,0,.101,.153,.123,.124)
-    for(let j=-1;j<=1;j++){
-      const y=-.037-.012*Math.abs(j)
-      oval(hand,blue,j*.077,y,.189,.05,.081,.072)
-
-    }
-    oval(hand,blue,-s*.12,.023,.17,.051,.064,.054)
+    upper.rotation.z=-s*.095
+    upper.scale.set(.81,1.05,.85)
+    sculptArm(hips.parent,upper,lower,hand,s,pale,blue)
+    lower.rotation.x=.78
+    lower.rotation.z=s*.636
+    oval(head,pale,s*.76,-.337,.013,.141,.181,.114)
+    oval(head,0xd5b8b0,s*.782,-.321,.101,.079,.106,.031)
+    oval(head,pale,s*.776,-.36,.117,.05,.066,.023)
     for(let j=0;j<3;j++){
-      stripe(head,blue,[[s*(.217+j*.121),.452-j*.034],[s*(.152+j*.122),.21],[s*(.203+j*.117),-.083]],.024)
-      stripe(head,blue,[[s*(.256+j*.094),-.179],[s*(.334+j*.13),-.377+j*.039],[s*(.44+j*.141),-.527+j*.12]],.026)
+      stripe(head,blue,[[s*(.365+j*.11),.414-j*.062],[s*(.24+j*.124),.19],[s*(.207+j*.128),-.124]],.028)
+      stripe(head,blue,[[s*(.239+j*.094),-.189],[s*(.326+j*.117),-.398+j*.063],[s*(.446+j*.126),-.564+j*.121]],.035)
     }
     sculptEye(head,s)
   }
   sculptSmile(head)
   // Each group uses the drawing plane of its reference view. Move from the
   // underlayer at the nape to the overlapping curls on the crown.
-  const dark=0xc83865,mid=0xe74677,light=0xf65d8a
+  const dark=0xa73259,mid=0xd64471,light=0xdf5c83
   oval(head,dark,0,-.248,-.344,.681,.437,.465)
   function curl(normal,c,w,d,...points){
     const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
@@ -404,13 +556,13 @@ function akaza(hips,chest,head,hair,coat,blue){
       const t=i/steps,v=curve.getPointAt(t),dir=curve.getTangentAt(t)
       const across=dir.clone().cross(axis).normalize()
       const out=across.clone().cross(dir).normalize()
-      const r=.006+Math.sin(Math.PI*t**.77)**.75
+      const r=.003+Math.sin(Math.PI*t**.8)**.72
       for(let j=0;j<sides;j++){
         const a=j*2*Math.PI/sides
         const p=v.clone().addScaledVector(across,w*r*Math.cos(a)).addScaledVector(out,d*r*Math.sin(a))
         verts.push(...p.toArray())
-        const shade=.57+.43*ease(t,0,.48)+.11*Math.sin(a)-.09*ease(t,.84,1)
-        cols.push(...new T.Color(c).multiplyScalar(shade).toArray())
+        const shade=.69+.31*ease(t,0,.48)+.065*Math.sin(a)-.055*ease(t,.84,1)
+        cols.push(...new T.Color(c).lerp(new T.Color(hair),.31).multiplyScalar(shade*.93).toArray())
         const k=i*sides+j,l=i*sides+(j+1)%sides
         if(i<steps)faces.push(k,k+sides,l,l,k+sides,l+sides)
       }
@@ -420,7 +572,7 @@ function akaza(hips,chest,head,hair,coat,blue){
     geo.setAttribute('color',new T.Float32BufferAttribute(cols,3))
     geo.setIndex(faces)
     geo.computeVertexNormals()
-    head.add(new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.73})))
+    head.add(new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.86})))
   }
   const rear=[0,0,-1],top=[0,1,0],front=[0,0,1]
   for(const s of [-1,1]){
@@ -447,11 +599,14 @@ function akaza(hips,chest,head,hair,coat,blue){
     pair(top,light,.142,.119,[.015,.679,.366],[.275,.753,.198],[.611,.642,.103],[.759,.563,-.04])
 
 
+    pair(front,mid,.144,.123,[.392,.568,.19],[.758,.425,.096],[.92,.255,-.024],[1.087,.281,-.132])
+    pair(front,light,.131,.093,[.198,.541,.371],[.539,.649,.332],[.764,.57,.221],[.979,.621,.07])
+    pair(front,dark,.111,.088,[.688,.266,.194],[.897,.086,.048],[1.068,.041,-.055])
     pair(front,0xe44473,.128,.123,[.426,.442,.34],[.717,.306,.231],[.816,.024,.132],[.764,-.166,.126])
-    pair(front,mid,.146,.129,[.285,.454,.483],[.604,.324,.467],[.705,.091,.366],[.673,-.212,.303])
+    pair(front,mid,.146,.129,[.285,.454,.483],[.604,.324,.467],[.705,.091,.366],[.768,-.153,.214])
     pair(front,0xf45380,.119,.107,[.038,.419,.541],[.369,.74,.416],[.635,.738,.229],[.694,.842,.086])
     pair(front,0xe64577,.129,.089,[.092,.398,.534],[.35,.589,.521],[.591,.525,.408],[.804,.314,.325])
-    pair(front,light,.127,.108,[0,.326,.64],[.282,.439,.647],[.502,.313,.592],[.569,.032,.538])
+    pair(front,light,.127,.108,[0,.387,.561],[.291,.526,.563],[.551,.419,.452],[.76,.374,.315])
     pair(front,0xf85c88,.078,.075,[0,.381,.582],[.111,.514,.56],[.296,.624,.435],[.397,.721,.352])
   }
   curl(rear,0xd43a68,.182,.126,[.05,.26,-.88],[-.086,.032,-.987],[-.126,-.199,-.934],[.006,-.393,-.854])
@@ -463,7 +618,7 @@ function akaza(hips,chest,head,hair,coat,blue){
 }
 const ink=0x271f38, cream=0xfff1ce, skin=0xffcfad
 for(const [id,hair,coat,trim] of [
-  ['akaza',0xee7198,0xbc3564,0x29416b],
+  ['akaza',0xd94d79,0x983552,0x273c61],
   ['tanjiro',0x411f29,0x32875a,0xffc695],
   ['nezuko',0x372426,0x643437,0xffbdc5],
   ['plum',0x442438,0xad355c,0xffbf64],
@@ -633,6 +788,7 @@ for(const [id,hair,coat,trim] of [
   lining.bind(new T.Skeleton(joints))
   const data=await new GLTFExporter().parseAsync(root,{binary:true})
   const {scene}=await new GLTFLoader().parseAsync(data,'')
+  if(aka)for(const mark of eyeMarks)assert(scene.getObjectByName(mark.label)?.isMesh)
   for(const joint of joints) assert(scene.getObjectByName(joint.name)?.isBone)
   scene.traverse(o=>{if(o.isMesh) assert(o.material.isMeshStandardMaterial, id+' missing material')})
   writeFileSync(new URL('../src/assets/dolls/'+id+'.glb',import.meta.url),Buffer.from(data))

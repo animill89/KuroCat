@@ -133,6 +133,8 @@ export function createDollKeyboard(scene, camera, canvas) {
       if(![...held.values()].includes(id))desk.setKeyDown(id,false)
     }
     desk.update(dt,!!(buttons&1),!!(buttons&2),.55,0,mouse)
+    const head=model.getObjectByName('Head')
+    const rounded=head.userData.restPitch!==undefined
     let nod=0
     for(const hand of hands){
       const {side,target,direction,rotation}=hand
@@ -141,13 +143,19 @@ export function createDollKeyboard(scene, camera, canvas) {
       const pressing=hand.key && [...held.values()].includes(hand.key)
       const hit=pressing?1:clamp((200-age)/100,0,1)
       target.copy(hand.home)
+      if(rounded)target.set(side*.36,.828,.58)
       if(mouse && side<0 && (!pressing||buttons)){
         desk.mouseTopWorld(target)
         target.y+=buttons ? .032 : .059
       }else if(hit && hand.key){
+        direction.copy(target)
         desk.pawKeyTopWorld(hand.key,side,target)
         target.y+=.096
-        target.lerp(hand.home,1-hit)
+        target.lerp(direction,1-hit)
+        if(rounded){
+          const u=clamp(age/85,0,1)
+          target.y+=.084*Math.sin(Math.PI*u)
+        }
         nod=Math.max(nod,hit)
       }
       // Aim the shoulder at the reachable key and keep the fingers at their original size.
@@ -156,12 +164,13 @@ export function createDollKeyboard(scene, camera, canvas) {
       const length=clamp(direction.length()/.712,.88,1.24)
       rotation.setFromUnitVectors(hand.rest,direction.normalize())
       if(side>0 && wave)rotation.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),wave))
-      arm.quaternion.slerp(rotation,approach(35,dt))
+      const blend=approach(35,dt)
+      arm.quaternion.slerp(rotation,blend)
       const forearm=arm.children.find(o=>o.isBone)
-      forearm.position.set(side*.2,-.24,.05).multiplyScalar(1+(length-1)*1.8)
+      direction.set(side*.2,-.24,.05).multiplyScalar(1+(length-1)*1.8)
+      forearm.position.lerp(direction,forearm.userData.blendReach?blend:1)
     }
-    const head=model.getObjectByName('Head')
-    head.rotation.x=T.MathUtils.lerp(head.rotation.x,.045+.12*nod-(mouse?pointer.y*.09:0),approach(14,dt))
+    head.rotation.x=T.MathUtils.lerp(head.rotation.x,(head.userData.restPitch??.045)+(rounded?.065:.12)*nod-(mouse?pointer.y*.09:0),approach(14,dt))
     head.rotation.y=T.MathUtils.lerp(head.rotation.y,mouse?pointer.x*.23:0,approach(8,dt))
     if(!popups.length)return
     const rect=canvas.getBoundingClientRect()
