@@ -16,7 +16,8 @@ import type {
   Procedural3DSpec,
   Sprite2DSpec,
 } from './wardrobeTypes';
-import type { CatSkinConfig } from './catSkins';
+import { DEFAULT_BUILTIN_CATS, type CatSkinConfig } from './catSkins';
+import akazaUrl from './assets/dolls/akaza.glb?url';
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   let bin = '';
@@ -463,7 +464,23 @@ export async function resolveAdoptCode(
   const text = rawInput.trim();
   if (!text) return { ok: false, error: '请先粘贴导出码或领养码' };
 
+  if (text.toUpperCase() === 'KC3D-AKAZA') {
+    const dataUrl = await fetchUrlAsDataUrl(akazaUrl);
+    if (!dataUrl) return { ok: false, error: '无法读取本地猗窝座模型，请检查安装包。' };
+    const id = 'akaza-local-3d';
+    const pkg = normalizeAdoptPackage({
+      id, shortCode: 'KC3D-AKAZA', title: '猗窝座', author: 'KuroCat',
+      characterKind: 'glb_3d', characterType: 'anime',
+      skin: { ...DEFAULT_BUILTIN_CATS[0], id, name: '猗窝座', furColor: '#de4870' },
+      glb3d: { dataUrl },
+    });
+    if (!pkg) return { ok: false, error: '猗窝座皮肤参数无效。' };
+    return { ok: true, pkg, source: 'offline' };
+  }
   const offline = await decodeOfflineAdoptCode(text);
+  if (!offline && /^KCAT[01]-/i.test(text)) {
+    return { ok: false, error: '离线码不完整或格式错误，请复制完整内容，保留原始大小写。' };
+  }
   if (offline) {
     return { ok: true, pkg: offline, source: 'offline' };
   }

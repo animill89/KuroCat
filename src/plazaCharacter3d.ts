@@ -649,6 +649,7 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
 
   private readonly lights: ScopedAnimeLights;
   private readonly modelHolder = new THREE.Group();
+  private seatedAkaza = false;
   private readonly ikSolver = new TwoBoneIKSolver();
 
   private loadedScene: THREE.Group | null = null;
@@ -714,7 +715,7 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
       const { gltf, rig } = await loadGlbModel(src, {
         isCancelled: () => this.disposed,
         materialTuning: {
-          emissiveFill: 0.2,
+          emissiveFill: this.id === 'akaza-local-3d' ? 0.04 : 0.2,
           faceEmissiveFill: 0.24,
           minRoughness: 0.55,
           maxMetalness: 0.65,
@@ -741,6 +742,22 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
         -center.z * normScale,
       );
       scene.rotation.y = this.baseFacingYaw;
+
+      // This doll is authored standing. Seat its separate lower-body meshes
+      // behind the desk without scaling the spine or its skinned arms.
+      const hips = rig.bones.hips;
+      if (this.id === 'akaza-local-3d' && hips && rig.viewerLeftArm && rig.viewerRightArm) {
+        this.seatedAkaza = true;
+        const lap = new THREE.Group();
+        for (const child of [...hips.children]) {
+          if (child instanceof THREE.Mesh) lap.add(child);
+        }
+        hips.add(lap);
+        lap.scale.y = 0.46;
+        lap.position.y = 0.1;
+        scene.scale.setScalar(0.94 * this.baseScale);
+        scene.position.set(0.085, -0.665 * scene.scale.y + this.baseOffsetY, 0.39);
+      }
 
       this.loadedScene = scene;
       this.modelHolder.add(scene);
@@ -867,6 +884,26 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
     }
   }
 
+  private poseDeskArm(arm: ArmChainRig, target: THREE.Vector3, active: boolean, dt: number): void {
+    const { upperArm, lowerArm, restSideSign: side } = arm;
+    const aim = this.tmpTargetW;
+    if (active) {
+      aim.copy(target);
+      aim.y += 0.085;
+      upperArm.parent!.worldToLocal(aim);
+    } else {
+      aim.set(side * 0.4, -0.35, 0.56);
+    }
+    aim.sub(upperArm.position);
+    const reach = clampNum(aim.length() / 0.712, 0.9, 2.05);
+    const blend = approach(32, dt);
+    this.tmpLocal.set(side * 0.25, -0.494, 0.447).normalize();
+    this.tmpQuat.setFromUnitVectors(this.tmpLocal, aim.normalize());
+    upperArm.quaternion.slerp(this.tmpQuat, blend);
+    lowerArm.quaternion.identity();
+    lowerArm.position.lerp(this.tmpLocal.set(side * 0.2, -0.24, 0.05).multiplyScalar(1 + (reach - 1) * 2.15), blend);
+  }
+
   public update(state: Character3DFrameState): void {
     if (!this.visible || !this.ready || this.disposed) return;
 
@@ -941,7 +978,7 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
     const sq = clampNum(state.squash * 0.05, -0.05, 0.08);
     const hopY = this.boopBounce * 0.06;
 
-    this.modelHolder.position.set(bodyShiftX, hopY - this.mousePress * 0.018, bodyShiftZ);
+    this.modelHolder.position.set(this.seatedAkaza ? bodyShiftX * 0.34 : bodyShiftX, hopY - this.mousePress * 0.018, bodyShiftZ);
     this.modelHolder.scale.set(1 - breath * 0.4 + sq * 0.5, 1 + breath - sq, 1 - breath * 0.4 + sq * 0.5);
     this.modelHolder.rotation.set(
       (this.leftTap + this.rightTap) * 0.04 +
@@ -980,6 +1017,15 @@ export class PlazaGlb3DAdapter implements Character3DAdapter {
 
       const leftArm = this.humanoidRig.viewerLeftArm;
       const rightArm = this.humanoidRig.viewerRightArm;
+
+      if (this.seatedAkaza && leftArm && rightArm) {
+        this.modelHolder.rotation.z *= 0.35;
+        const face = this.humanoidRig.bones.head;
+        if (face) face.rotation.x = -0.31 - state.lookY * 0.09 + state.sleepAmt * 0.22;
+        this.poseDeskArm(leftArm, state.leftPawWorld, isMousing || leftKeyActive, dt);
+        this.poseDeskArm(rightArm, state.rightPawWorld, rightKeyActive, dt);
+        return;
+      }
 
       const wantLeftIk = (isMousing || leftKeyActive) && Boolean(leftArm);
       const wantRightThink = !rightKeyActive && ta > 0.08 && Boolean(rightArm);
